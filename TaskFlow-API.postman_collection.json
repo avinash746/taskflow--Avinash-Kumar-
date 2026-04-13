@@ -1,0 +1,476 @@
+{
+  "info": {
+    "name": "TaskFlow Mock API",
+    "_postman_id": "taskflow-mock-api-v1",
+    "description": "Complete API collection for TaskFlow frontend-only submission. All requests target http://localhost:4000 which is intercepted by MSW (Mock Service Worker) running in the browser. To test these endpoints, the React dev server must be running.\n\n**Test credentials:**\nEmail: test@example.com\nPassword: password123\n\nRun the 'Login' request first — the token is auto-saved to the `token` collection variable and used in all subsequent requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "token",   "value": "", "type": "string" },
+    { "key": "projectId", "value": "", "type": "string" },
+    { "key": "taskId",    "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"secret123\"\n}"
+            },
+            "description": "Register a new user. Returns a JWT token + user object.\n\nExpected: 201 Created"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('token', body.token);",
+                  "  console.log('Token saved:', body.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"token\": \"mock.eyJ1c2VyX2lkIjoidXVpZCIsImVtYWlsIjoiamFuZUBleGFtcGxlLmNvbSJ9.sig\",\n  \"user\": {\n    \"id\": \"uuid\",\n    \"name\": \"Jane Doe\",\n    \"email\": \"jane@example.com\",\n    \"created_at\": \"2026-04-11T10:00:00Z\"\n  }\n}"
+            },
+            {
+              "name": "400 Email already in use",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"error\": \"validation failed\",\n  \"fields\": { \"email\": \"already in use\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "description": "Login with existing credentials. The test script auto-saves the token to `{{token}}` collection variable.\n\nSeed credentials:\n- Email: test@example.com\n- Password: password123\n\nExpected: 200 OK"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('token', body.token);",
+                  "  console.log('Logged in as:', body.user.name);",
+                  "  console.log('Token saved to collection variable.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"token\": \"mock.eyJ1c2VyX2lkIjoidXNlci1zZWVkLTAwMSIsImVtYWlsIjoidGVzdEBleGFtcGxlLmNvbSJ9.sig\",\n  \"user\": {\n    \"id\": \"user-seed-001\",\n    \"name\": \"Jane Doe\",\n    \"email\": \"test@example.com\",\n    \"created_at\": \"2026-01-01T00:00:00Z\"\n  }\n}"
+            },
+            {
+              "name": "401 Unauthorized",
+              "status": "Unauthorized",
+              "code": 401,
+              "body": "{ \"error\": \"unauthorized\" }"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "List Projects",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/projects",
+            "description": "Returns all projects the current user owns or has tasks assigned in.\n\nExpected: 200 OK"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.projects && body.projects.length > 0) {",
+                  "    pm.collectionVariables.set('projectId', body.projects[0].id);",
+                  "    console.log('First project ID saved:', body.projects[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"projects\": [\n    {\n      \"id\": \"proj-001\",\n      \"name\": \"Website Redesign\",\n      \"description\": \"Q2 redesign of the marketing site\",\n      \"owner_id\": \"user-seed-001\",\n      \"created_at\": \"2026-03-01T10:00:00Z\"\n    },\n    {\n      \"id\": \"proj-002\",\n      \"name\": \"Mobile App v2\",\n      \"description\": \"Next version of the mobile app\",\n      \"owner_id\": \"user-seed-001\",\n      \"created_at\": \"2026-03-15T10:00:00Z\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Project (with tasks)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/projects/{{projectId}}",
+            "description": "Returns a single project and all its tasks.\n\nUses the `projectId` variable set by 'List Projects'.\n\nExpected: 200 OK"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"proj-001\",\n  \"name\": \"Website Redesign\",\n  \"description\": \"Q2 redesign of the marketing site\",\n  \"owner_id\": \"user-seed-001\",\n  \"created_at\": \"2026-03-01T10:00:00Z\",\n  \"tasks\": [\n    {\n      \"id\": \"task-001\",\n      \"title\": \"Design homepage hero\",\n      \"description\": \"Create new hero section with animations\",\n      \"status\": \"in_progress\",\n      \"priority\": \"high\",\n      \"project_id\": \"proj-001\",\n      \"assignee_id\": \"user-seed-001\",\n      \"due_date\": \"2026-04-20\",\n      \"created_at\": \"2026-03-05T00:00:00Z\",\n      \"updated_at\": \"2026-03-05T00:00:00Z\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{ \"error\": \"not found\" }"
+            }
+          ]
+        },
+        {
+          "name": "Create Project",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Project\",\n  \"description\": \"Optional description\"\n}"
+            },
+            "description": "Creates a new project. The owner is set to the authenticated user.\n\nExpected: 201 Created"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('projectId', body.id);",
+                  "  console.log('New project ID saved:', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"id\": \"uuid\",\n  \"name\": \"New Project\",\n  \"description\": \"Optional description\",\n  \"owner_id\": \"user-seed-001\",\n  \"created_at\": \"2026-04-11T10:00:00Z\"\n}"
+            },
+            {
+              "name": "400 Validation Error",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"error\": \"validation failed\",\n  \"fields\": { \"name\": \"is required\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Project",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/projects/{{projectId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Project Name\",\n  \"description\": \"Updated description\"\n}"
+            },
+            "description": "Updates a project's name and/or description. Only the project owner can update.\n\nExpected: 200 OK"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"proj-001\",\n  \"name\": \"Updated Project Name\",\n  \"description\": \"Updated description\",\n  \"owner_id\": \"user-seed-001\",\n  \"created_at\": \"2026-03-01T10:00:00Z\"\n}"
+            },
+            {
+              "name": "403 Forbidden",
+              "status": "Forbidden",
+              "code": 403,
+              "body": "{ \"error\": \"forbidden\" }"
+            }
+          ]
+        },
+        {
+          "name": "Delete Project",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/projects/{{projectId}}",
+            "description": "Deletes a project and all its tasks. Only the project owner can delete.\n\nExpected: 204 No Content"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "body": ""
+            },
+            {
+              "name": "403 Forbidden",
+              "status": "Forbidden",
+              "code": 403,
+              "body": "{ \"error\": \"forbidden\" }"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "item": [
+        {
+          "name": "List Tasks",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/projects/{{projectId}}/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["projects", "{{projectId}}", "tasks"],
+              "query": [
+                { "key": "status",   "value": "todo",            "disabled": true, "description": "Filter: todo | in_progress | done" },
+                { "key": "assignee", "value": "user-seed-001",   "disabled": true, "description": "Filter by assignee UUID" }
+              ]
+            },
+            "description": "Lists all tasks in a project. Optional query filters:\n- `?status=todo` — filter by status (todo | in_progress | done)\n- `?assignee=<uuid>` — filter by assignee user ID\n\nUncheck the query params above to activate filters.\n\nExpected: 200 OK"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.tasks && body.tasks.length > 0) {",
+                  "    pm.collectionVariables.set('taskId', body.tasks[0].id);",
+                  "    console.log('First task ID saved:', body.tasks[0].id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"tasks\": [\n    {\n      \"id\": \"task-001\",\n      \"title\": \"Design homepage hero\",\n      \"description\": \"Create new hero section with animations\",\n      \"status\": \"in_progress\",\n      \"priority\": \"high\",\n      \"project_id\": \"proj-001\",\n      \"assignee_id\": \"user-seed-001\",\n      \"due_date\": \"2026-04-20\",\n      \"created_at\": \"2026-03-05T00:00:00Z\",\n      \"updated_at\": \"2026-03-05T00:00:00Z\"\n    },\n    {\n      \"id\": \"task-002\",\n      \"title\": \"Set up CI/CD pipeline\",\n      \"status\": \"todo\",\n      \"priority\": \"medium\",\n      \"project_id\": \"proj-001\",\n      \"due_date\": \"2026-04-30\",\n      \"created_at\": \"2026-03-06T00:00:00Z\",\n      \"updated_at\": \"2026-03-06T00:00:00Z\"\n    },\n    {\n      \"id\": \"task-003\",\n      \"title\": \"Update copy for About page\",\n      \"status\": \"done\",\n      \"priority\": \"low\",\n      \"project_id\": \"proj-001\",\n      \"created_at\": \"2026-03-07T00:00:00Z\",\n      \"updated_at\": \"2026-03-08T00:00:00Z\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Tasks — Filter by status=todo",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/projects/{{projectId}}/tasks?status=todo",
+              "host": ["{{baseUrl}}"],
+              "path": ["projects", "{{projectId}}", "tasks"],
+              "query": [{ "key": "status", "value": "todo" }]
+            },
+            "description": "Example: filter tasks by status=todo.\n\nExpected: 200 OK with only 'todo' tasks"
+          }
+        },
+        {
+          "name": "Create Task",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/projects/{{projectId}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Design homepage hero\",\n  \"description\": \"Create new hero section with animations\",\n  \"priority\": \"high\",\n  \"assignee_id\": \"user-seed-001\",\n  \"due_date\": \"2026-04-30\"\n}"
+            },
+            "description": "Creates a new task in the project. Status defaults to 'todo'.\n\nRequired: title\nOptional: description, priority (low|medium|high), assignee_id, due_date (YYYY-MM-DD)\n\nExpected: 201 Created"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('taskId', body.id);",
+                  "  console.log('New task ID saved:', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"id\": \"uuid\",\n  \"title\": \"Design homepage hero\",\n  \"description\": \"Create new hero section with animations\",\n  \"status\": \"todo\",\n  \"priority\": \"high\",\n  \"project_id\": \"proj-001\",\n  \"assignee_id\": \"user-seed-001\",\n  \"due_date\": \"2026-04-30\",\n  \"created_at\": \"2026-04-11T10:00:00Z\",\n  \"updated_at\": \"2026-04-11T10:00:00Z\"\n}"
+            },
+            {
+              "name": "400 Validation Error",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"error\": \"validation failed\",\n  \"fields\": { \"title\": \"is required\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Task",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/tasks/{{taskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated task title\",\n  \"status\": \"in_progress\",\n  \"priority\": \"medium\",\n  \"assignee_id\": \"user-seed-001\",\n  \"due_date\": \"2026-05-15\"\n}"
+            },
+            "description": "Updates any fields on a task. All fields are optional — send only what you want to change.\n\nStatus options: todo | in_progress | done\nPriority options: low | medium | high\n\nExpected: 200 OK"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"task-001\",\n  \"title\": \"Updated task title\",\n  \"description\": \"Create new hero section with animations\",\n  \"status\": \"in_progress\",\n  \"priority\": \"medium\",\n  \"project_id\": \"proj-001\",\n  \"assignee_id\": \"user-seed-001\",\n  \"due_date\": \"2026-05-15\",\n  \"created_at\": \"2026-03-05T00:00:00Z\",\n  \"updated_at\": \"2026-04-11T10:00:00Z\"\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{ \"error\": \"not found\" }"
+            }
+          ]
+        },
+        {
+          "name": "Delete Task",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/tasks/{{taskId}}",
+            "description": "Deletes a task by ID.\n\nExpected: 204 No Content"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "body": ""
+            },
+            {
+              "name": "404 Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{ \"error\": \"not found\" }"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Error Examples",
+      "item": [
+        {
+          "name": "401 — No token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/projects",
+            "description": "Hitting a protected endpoint without Authorization header.\n\nExpected: 401 Unauthorized"
+          },
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "status": "Unauthorized",
+              "code": 401,
+              "body": "{ \"error\": \"unauthorized\" }"
+            }
+          ]
+        },
+        {
+          "name": "403 — Not owner",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/projects/proj-not-owned",
+            "description": "Attempting to delete a project you don't own.\n\nExpected: 403 Forbidden"
+          },
+          "response": [
+            {
+              "name": "403 Forbidden",
+              "status": "Forbidden",
+              "code": 403,
+              "body": "{ \"error\": \"forbidden\" }"
+            }
+          ]
+        },
+        {
+          "name": "404 — Project not found",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/projects/does-not-exist",
+            "description": "Fetching a project that doesn't exist.\n\nExpected: 404 Not Found"
+          },
+          "response": [
+            {
+              "name": "404 Not Found",
+              "status": "Not Found",
+              "code": 404,
+              "body": "{ \"error\": \"not found\" }"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
